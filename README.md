@@ -2,7 +2,7 @@
 
 A React prototype of a multi-step security-system bundle builder with a live review panel, built from the provided Figma design.
 
-**Stack:** React 19 · Vite 8 · Tailwind CSS v4 · plain JavaScript · Vitest + Testing Library
+**Stack:** React 19 · Vite 8 · Tailwind CSS v4 · plain JavaScript · Node API (no framework)
 
 ---
 
@@ -12,15 +12,19 @@ Requires **Node 22.12+** (tested on Node 22.15).
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # app: http://localhost:5173 · API: http://localhost:3001/api/catalog
 ```
+
+`npm run dev` starts two processes side by side: the catalog API and the Vite dev server. Vite forwards `/api` requests to the API, so the app only ever calls its own origin.
 
 | Script | What it does |
 |---|---|
-| `npm run dev` | Dev server with hot reload |
-| `npm run build` | Production build to `dist/` |
-| `npm run preview` | Serve the production build |
-| `npm test` | Run the test suite once |
+| `npm run dev` | API (restarts on change) + Vite dev server with hot reload |
+| `npm run build` | Production build of the app to `dist/` |
+| `npm run preview` | API + the production build (run `npm run build` first) |
+| `npm run api` | The API on its own |
+
+The API listens on port 3001. If that port is taken, set another one for both processes: `API_PORT=3005 npm run dev` (macOS/Linux/Git Bash) or `$env:API_PORT=3005; npm run dev` (PowerShell).
 
 > The project `.npmrc` makes `npm install` always include devDependencies, even if your shell sets `NODE_ENV=production`, and stops the install with a clear error on Node versions older than 22.12.
 
@@ -29,15 +33,19 @@ npm run dev        # http://localhost:5173
 ## Project structure
 
 ```
+server/
+  catalog.json        ← the JSON source: steps, products, variants, prices, seed state
+  app.js              ← the API: GET /api/catalog (plain node:http, no framework)
+  index.js            ← starts it on API_PORT (default 3001)
 src/
   data/
-    catalog.json      ← the JSON source: steps, products, variants, prices, seed state
-    catalog.js        ← lookups over the JSON (no React)
+    catalog.js        ← fetches the catalog once, then lookups over it (no React)
   state/
     cart.js           ← reducer + selectors (pure functions, no React)
     persistence.js    ← save / load to localStorage, with validation
     CartContext.jsx   ← useReducer + context, the only stateful piece
   components/
+    CatalogGate.jsx   ← loads the catalog; loading and error/retry screens
     BundleBuilder.jsx ← the accordion, Next-button focus handling
     BuilderStep.jsx   ← one accordion step
     ProductCard.jsx
@@ -68,6 +76,11 @@ There is no product-specific markup. Each product is described by its data:
 
 Steps map to review categories (`cameras → Cameras`, `protection → Accessories`, …), and `initialState` seeds the app so it loads looking exactly like the design.
 
+### The catalog API (bonus)
+- `server/app.js` answers `GET /api/catalog` with `catalog.json`. Other methods get `405`, unknown paths a JSON `404`, and a missing or unreadable file a `500`. The file is read on every request, so edits show up without a restart.
+- In the browser, `CatalogGate` fetches the catalog once before the app renders. It shows "Loading your system…" meanwhile, and on any failure (server down, bad status, a response without steps or products) an error with a **Try again** button.
+- After loading, `catalog.js` stores the data and rebuilds its lookups (`productsById`, `stepIndexById`). Everything else (cart logic, components) reads the catalog synchronously, exactly as before, so the API added no async code outside the loader.
+
 ### State: one quantity per product + variant
 ```js
 {
@@ -80,7 +93,7 @@ Steps map to review categories (`cameras → Cameras`, `protection → Accessori
 - The **review panel** lists every key above zero as its own line, so Red ×2 stays in the summary after switching the card to Blue.
 - Both steppers dispatch the same `setQuantity` action against the same key, so they can't get out of sync.
 - "N selected", line totals, the total, the savings and the monthly figure are all **derived** with selectors. None of them is stored, so nothing can go stale.
-- The reducer and selectors are plain functions in `cart.js`, so they are unit-tested without React.
+- The reducer and selectors are plain functions in `cart.js`, with no React inside, so the logic is easy to follow and to reuse.
 
 ### Save my system for later
 Clicking the link writes `{ version, quantities, activeVariants, openStepId }` to `localStorage`. On load, a saved system takes priority over the seed state. The loader doesn't trust what it reads:
@@ -91,6 +104,8 @@ Clicking the link writes `{ version, quantities, activeVariants, openStepId }` t
 Saving only happens on click, as the brief describes. Changes the shopper doesn't save are discarded on reload.
 
 ### Responsive: three layouts from the three Figma frames
+The brief requires the **desktop** to match Figma and smaller screens to stay usable down to a phone. The file also has a stacked "wide" frame and a mobile frame. Both desktop frames are 1440px wide, so they can't both show at the same width: desktop keeps the side-by-side layout (as required), and the stacked frame is used for mid-size screens.
+
 | Width | Layout |
 |---|---|
 | < 768px | **Mobile frame.** "Let's get started!" heading, full-bleed steps, collapsed steps show their "N selected" count, full-width review |
@@ -118,11 +133,15 @@ The step icons are exported at each layout's size, because Figma keeps the strok
 - **Color names in the review.** A variant line shows its color unless it's the only line for that product and the default color. This keeps the seeded view identical to the design while still telling "White ×1" and "Grey ×1" apart.
 - **Card selected state** uses the product's total across all colors, which matches what "N selected" counts. A card stays highlighted after you switch it to a color with 0.
 - **The minus button is disabled at the minimum** (0, or 1 for the required hub). The mock styles Cam v4's minus as disabled at qty 1, which looks like a design inconsistency.
+- **The plan's monthly price is part of the total.** The design's $187.89 only adds up with Cam Unlimited's $9.99 included, so the total counts the first month. Removing the plan (from step 2) takes it out.
+- **The Sense Hub can't be removed.** It is labeled "(Required)" and is free, so its stepper is locked at 1, styled like the design's locked review stepper.
 - **Shipping is excluded from the compare-at total**, so the savings message doesn't count a fee nobody was charged. This also matches the design's $238.81.
 - **Checkout** shows an inline confirmation instead of navigating anywhere.
 - **No ESLint or Prettier config**, to keep the setup minimal.
+- **API: plain `node:http`, no Express, no database.** One read-only route doesn't need a framework, and the catalog never changes at runtime, so a JSON file is enough. A real store would read it from a database or the store platform's API; only `server/app.js` would change.
+- **`concurrently` runs the API and Vite together**, so `npm run dev` stays a single command. The tradeoff is that the app is no longer plain static files: hosting it needs somewhere that can also run the Node API.
 
 ## Not done
 
-- **Backend (bonus):** the catalog is a local JSON file imported at build time. A small Express or Vite-middleware endpoint would be straightforward because all reads go through `src/data/catalog.js`, but I prioritized fidelity and behavior.
+- **Automated tests:** the repo has no test suite. Each behavior in the brief (variant quantities, synced steppers, "N selected", totals, accordion, save and restore, every breakpoint) was checked in Chrome against the design, by hand and with a throwaway browser script that isn't part of the repo. Unit tests for `cart.js` and `persistence.js` would be the first thing to add, since both are plain functions.
 - **Image optimization:** product PNGs are the original Figma exports (up to ~550 KB); a production build would serve resized WebP/AVIF.

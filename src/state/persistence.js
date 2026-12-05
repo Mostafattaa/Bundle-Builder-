@@ -3,7 +3,7 @@ import { withDefaults } from './cart';
 
 // Bump VERSION if the stored shape changes; older saves are then ignored
 // instead of crashing the app or restoring something half-valid.
-export const STORAGE_KEY = 'bundle-builder:saved-system';
+const STORAGE_KEY = 'bundle-builder:saved-system';
 const VERSION = 1;
 
 // typeof null and typeof [] are both 'object', so check explicitly.

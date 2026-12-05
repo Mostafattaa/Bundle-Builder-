@@ -1,19 +1,39 @@
-import catalog from './catalog.json';
 import { discountPercent } from '../lib/money';
-
-export default catalog;
 
 const DEFAULT_MAX_QUANTITY = 99;
 
-export const productsById = new Map(catalog.products.map((product) => [product.id, product]));
+/*
+ * The catalog comes from the API (GET /api/catalog). main.jsx loads it once,
+ * before the app renders, so every function below can read it synchronously.
+ * `export let` bindings are live: importers always see the value set here.
+ */
+let catalog = null;
+export let productsById = new Map();
+export let stepIndexById = new Map();
+export { catalog as default };
 
-export const stepIndexById = new Map(catalog.steps.map((step, index) => [step.id, index]));
+function setCatalog(data) {
+  catalog = data;
+  productsById = new Map(data.products.map((product) => [product.id, product]));
+  stepIndexById = new Map(data.steps.map((step, index) => [step.id, index]));
+}
+
+/** Fetches the catalog from the API and installs it. Rejects on any failure. */
+export async function loadCatalog({ signal } = {}) {
+  const response = await fetch('/api/catalog', { signal });
+  if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
+  const data = await response.json();
+  if (!Array.isArray(data?.steps) || !Array.isArray(data?.products)) {
+    throw new Error('Catalog response is missing steps or products');
+  }
+  setCatalog(data);
+}
 
 export function productsForStep(stepId) {
   return catalog.products.filter((product) => product.stepId === stepId);
 }
 
-export function getStep(stepId) {
+function getStep(stepId) {
   return catalog.steps[stepIndexById.get(stepId)];
 }
 

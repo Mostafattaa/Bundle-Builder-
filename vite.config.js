@@ -4,12 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.js'],
-    // React ships no test helpers (act) in its production build, so never
-    // inherit NODE_ENV=production from the shell when running tests.
-    env: { NODE_ENV: 'test' },
-  },
+  // The catalog API (server/index.js) runs on its own port; the dev server and
+  // `vite preview` forward /api to it, so the app always fetches same-origin /api/catalog.
+  server: { proxy: { '/api': `http://localhost:${process.env.API_PORT || 3001}` } },
 });
