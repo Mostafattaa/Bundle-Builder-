@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/urbanist/wght.css';
+@import '@fontsource-variable/urbanist/wght-italic.css';
+
+/*
+ * Design tokens, taken from the Figma file (see docs/design-spec.md).
+ * Gilroy / TT Norms Pro are commercial fonts; Urbanist is the free fallback.
+ */
+@theme {
+  --font-sans: 'Gilroy', 'Urbanist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-button: 'TT Norms Pro', 'Urbanist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Layout tiers: mobile frame < 768px ≤ wide frame < 1240px ≤ desktop frame */
+  --breakpoint-wide: 48rem;
+  --breakpoint-desk: 77.5rem;
+
+  --color-brand: #4e2fd2;
+  --color-surface: #edf4ff;
+  --color-ink: #0b0d10;
+  --color-ink-soft: #1f1f1f;
+  --color-label: #484848;
+  --color-muted: #6f7882;
+  --color-subtle: #a8b2bd;
+  --color-line: #ced6de;
+  --color-stepper-border: #e6ebf0;
+  --color-stepper: #f0f4f7;
+  --color-glyph: #525963;
+  --color-glyph-review: #575757;
+  --color-locked: #f1f1f2;
+  --color-sale: #d8392b;
+  --color-price: #575757;
+  --color-success: #0aa288;
+  --color-success-tint: rgb(29 240 187 / 0.04);
+  --color-chip-border: #cccccc;
+  --color-link: #0000ee;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-white font-sans text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
